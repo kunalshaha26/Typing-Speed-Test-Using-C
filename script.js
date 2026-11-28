@@ -6,106 +6,115 @@ const quotes = [
     "Believe in yourself and keep moving forward towards your goals."
 ];
 
-const quote = document.getElementById("quote");
+const quoteElement = document.getElementById("quote");
 const input = document.getElementById("input");
 const timeDisplay = document.getElementById("time");
 const wpmDisplay = document.getElementById("wpm");
 const accuracyDisplay = document.getElementById("accuracy");
 const result = document.getElementById("result");
 
-let time = 60;
-let timer = null;
-let started = false;
 let currentQuote = "";
+let timeLeft = 60;
+let timer = null;
+let startTime = null;
+let testStarted = false;
+let testFinished = false;
 
 function loadQuote() {
     currentQuote = quotes[Math.floor(Math.random() * quotes.length)];
-    quote.textContent = currentQuote;
+    quoteElement.textContent = currentQuote;
 }
 
-function updateStats() {
-    const typed = input.value;
-    const elapsed = 60 - time;
-
-    let correct = 0;
-
-    for (let i = 0; i < typed.length; i++) {
-        if (typed[i] === currentQuote[i]) correct++;
-    }
-
-    const accuracy = typed.length
-        ? Math.round((correct / typed.length) * 100)
-        : 100;
-
-    const wpm = elapsed > 0
-        ? Math.round((typed.length / 5) / (elapsed / 60))
-        : 0;
-
-    wpmDisplay.textContent = wpm;
-    accuracyDisplay.textContent = accuracy;
-}
-
-function finishTest() {
+function resetTest() {
     clearInterval(timer);
     timer = null;
+
+    timeLeft = 60;
+    startTime = null;
+    testStarted = false;
+    testFinished = false;
+
+    input.value = "";
     input.disabled = true;
 
-    const wpm = Number(wpmDisplay.textContent);
-    const accuracy = Number(accuracyDisplay.textContent);
-
-    result.textContent =
-        `Test completed! Your speed: ${wpm} WPM | Accuracy: ${accuracy}%`;
-}
-
-function startTest() {
-    clearInterval(timer);
-
-    time = 60;
-    started = false;
-    input.value = "";
-    input.disabled = false;
-    input.focus();
-
-    timeDisplay.textContent = time;
+    timeDisplay.textContent = 60;
     wpmDisplay.textContent = 0;
     accuracyDisplay.textContent = 100;
     result.textContent = "";
 
     loadQuote();
+}
 
-    timer = setInterval(() => {
-        time--;
-        timeDisplay.textContent = time;
-        updateStats();
+function startTest() {
+    resetTest();
+    input.disabled = false;
+    input.focus();
+    result.textContent = "Start typing to begin the timer!";
+}
 
-        if (time <= 0) finishTest();
-    }, 1000);
+function updateStats() {
+    const typedText = input.value;
+    let correct = 0;
+
+    for (let i = 0; i < typedText.length; i++) {
+        if (typedText[i] === currentQuote[i]) {
+            correct++;
+        }
+    }
+
+    const accuracy = typedText.length > 0
+        ? Math.round((correct / typedText.length) * 100)
+        : 100;
+
+    const elapsedMinutes = (Date.now() - startTime) / 60000;
+
+    const wpm = elapsedMinutes > 0
+        ? Math.round((correct / 5) / elapsedMinutes)
+        : 0;
+
+    accuracyDisplay.textContent = accuracy;
+    wpmDisplay.textContent = wpm;
+
+    if (typedText === currentQuote) {
+        finishTest("Excellent! You completed the sentence!");
+    }
+}
+
+function finishTest(message) {
+    if (testFinished) return;
+
+    testFinished = true;
+    clearInterval(timer);
+    timer = null;
+
+    input.disabled = true;
+    result.textContent = message;
 }
 
 input.addEventListener("input", () => {
-    if (time === 60 && !started) started = true;
+    if (!testStarted && input.value.length > 0) {
+        testStarted = true;
+        startTime = Date.now();
 
-    updateStats();
+        timer = setInterval(() => {
+            timeLeft--;
+            timeDisplay.textContent = timeLeft;
 
-    if (input.value === currentQuote) {
-        finishTest();
+            if (timeLeft <= 0) {
+                finishTest("Time's up! Your test is complete.");
+            }
+
+            updateStats();
+        }, 1000);
+    }
+
+    if (testStarted && !testFinished) {
+        updateStats();
     }
 });
 
 document.getElementById("start").addEventListener("click", startTest);
 
-document.getElementById("reset").addEventListener("click", () => {
-    clearInterval(timer);
-    timer = null;
-    time = 60;
-    started = false;
-    input.value = "";
-    input.disabled = true;
-    timeDisplay.textContent = 60;
-    wpmDisplay.textContent = 0;
-    accuracyDisplay.textContent = 100;
-    result.textContent = "";
-    loadQuote();
-});
+document.getElementById("reset").addEventListener("click", resetTest);
 
-loadQuote();
+resetTest();
